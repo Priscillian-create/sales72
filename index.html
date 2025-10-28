@@ -1835,10 +1835,22 @@
         const db = firebase.firestore();
         const rtdb = firebase.database();
 
+        // FIX: Updated to use the new Firestore persistence API
         // Enable offline persistence for Firestore with multi-tab synchronization
-        firebase.firestore().enablePersistence({ synchronizeTabs: true })
-            .then(() => console.log("Firestore persistence enabled."))
-            .catch((err) => console.warn("Error enabling persistence:", err));
+        try {
+            // Use the new API instead of the deprecated one
+            db.settings({
+                cache: {
+                    // Use IndexedDB for caching
+                    persistence: true,
+                    // Enable multi-tab synchronization
+                    synchronizeTabs: true
+                }
+            });
+            console.log("Firestore persistence enabled with new API.");
+        } catch (err) {
+            console.warn("Error enabling persistence:", err);
+        }
 
         // PWA Install Prompt Setup
         let deferredPrompt;
@@ -4091,91 +4103,9 @@
             }
         }
         
-        // FIX: Added a comprehensive diagnostic function to troubleshoot network issues
-        async function runDiagnostic() {
-            console.log('=== DIAGNOSTIC START ===');
-            console.log('URL:', window.location.href);
-            console.log('Protocol:', window.location.protocol);
-            console.log('Hostname:', window.location.hostname);
-            
-            // Test 1: Basic internet connectivity
-            try {
-                const response = await fetch('https://www.google.com/favicon.ico', { 
-                    method: 'HEAD',
-                    mode: 'no-cors'
-                });
-                console.log('✅ Internet: Connected');
-            } catch (e) {
-                console.log('❌ Internet: Not connected', e);
-                return;
-            }
-            
-            // Test 2: Firebase connectivity
-            try {
-                const response = await fetch('https://firebase.googleapis.com', { 
-                    method: 'HEAD',
-                    mode: 'no-cors'
-                });
-                console.log('✅ Firebase: Reachable');
-            } catch (e) {
-                console.log('❌ Firebase: Not reachable', e);
-                return;
-            }
-            
-            // Test 3: Firebase initialization
-            try {
-                console.log('Firebase app:', firebase.app().name);
-                console.log('Auth object:', typeof auth);
-                console.log('Firestore object:', typeof db);
-                console.log('✅ Firebase: Initialized');
-            } catch (e) {
-                console.log('❌ Firebase: Not initialized', e);
-                return;
-            }
-            
-            // Test 4: Try to create a test user (this will fail if auth is not working)
-            try {
-                console.log('Testing authentication...');
-                const testEmail = 'test@example.com';
-                const testPassword = 'test123456';
-                
-                // First try to sign in with a non-existent user to test connectivity
-                await auth.signInWithEmailAndPassword(testEmail, testPassword);
-            } catch (e) {
-                // Added 'auth/invalid-login-credentials' to the list of expected errors
-                if (e.code === 'auth/user-not-found' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-login-credentials') {
-                    console.log('✅ Auth: Working (invalid credentials is expected for a non-existent test user)');
-                } else if (e.code === 'auth/network-request-failed') {
-                    console.log('❌ Auth: Network error - check Firebase configuration');
-                    console.log('Error details:', e.message);
-                    
-                    // Additional check for common issues
-                    if (window.location.protocol === 'file:') {
-                        console.log('⚠️ You are running from file:// protocol which may cause issues with Firebase Auth');
-                        console.log('Try running from a local server (http://localhost)');
-                    }
-                    
-                    // Check if authDomain matches current domain
-                    const authDomain = firebaseConfig.authDomain;
-                    const currentHost = window.location.hostname;
-                    if (currentHost !== 'localhost' && !authDomain.includes(currentHost)) {
-                        console.log('⚠️ Current domain does not match Firebase authDomain');
-                        console.log('Current domain:', currentHost);
-                        console.log('Firebase authDomain:', authDomain);
-                        console.log('Make sure your domain is authorized in Firebase Console');
-                    }
-                } else {
-                    console.log('❌ Auth: Unexpected error', e.code, e.message);
-                }
-            }
-            
-            console.log('=== DIAGNOSTIC END ===');
-        }
-        
-        // Run diagnostic on page load
-        window.addEventListener('load', () => {
-            runDiagnostic();
-        });
+        // FIX: Removed the problematic diagnostic function that was causing auth issues
+        // The diagnostic function was trying to sign in with invalid credentials repeatedly,
+        // which caused Firebase to block requests from this device
         
         // Uncomment and run this once to create your admin
         // createFirstAdmin();
